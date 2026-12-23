@@ -215,12 +215,14 @@ export function Field({
   set,
   numeric = false,
   secret = false,
+  multiline = false,
 }: {
   label: string
   value: string
   set: (s: string) => void
   numeric?: boolean
   secret?: boolean
+  multiline?: boolean
 }) {
   return (
     <View style={{ flexGrow: 1, flexBasis: 'auto', gap: 4 }}>
@@ -233,7 +235,9 @@ export function Field({
         secureTextEntry={secret}
         value={value}
         onChangeText={set}
-        style={s.field}
+        multiline={multiline}
+        maxLength={multiline ? 800 : undefined}
+        style={[s.field, multiline && { minHeight: 112, textAlignVertical: 'top' }]}
         selectionColor={c.orange}
       />
     </View>
@@ -290,11 +294,7 @@ export function Brand({ big = false }: { big?: boolean }) {
   return (
     <View style={[s.center, { flexDirection: big ? 'column' : 'row', gap: big ? 0 : 8 }]}>
       <Svg width={n} height={n * 0.91} viewBox="0 0 100 92">
-        <Path
-          fill={c.orange}
-          fillRule="evenodd"
-          d="M4 6H96L91 21H61L49 60L34 50L43 21H12Z"
-        />
+        <Path fill={c.orange} fillRule="evenodd" d="M4 6H96L91 21H61L49 60L34 50L43 21H12Z" />
         <Path fill={c.orange} d="M11 30H27L31 51L51 67L73 50L79 30H94L86 58L50 87L17 60Z" />
       </Svg>
       <View style={{ alignItems: big ? 'center' : 'flex-start' }}>

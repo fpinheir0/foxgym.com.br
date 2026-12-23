@@ -7,9 +7,9 @@ async function preview() {
   const root = path.resolve('.local/preview')
   try {
     for (const [width, height] of [
-
-      [320,640],[390, 844],[768,1024],
-
+      [320, 640],
+      [390, 844],
+      [768, 1024],
     ]) {
       const page = await browser.newPage({ viewport: { width, height }, reducedMotion: 'reduce' })
       page.setDefaultTimeout(15000)
@@ -33,7 +33,7 @@ async function preview() {
       }
       const button = (name) => page.getByRole('button', { name, exact: true })
       await button('Começar').waitFor()
-      
+
       await page.getByText('Já tenho uma conta', { exact: true }).click()
       const id = crypto.randomUUID()
       const account = {
@@ -59,12 +59,16 @@ async function preview() {
       await button('Entrar').click()
       await button('Minhas ligas').waitFor()
       await page.waitForTimeout(650)
-      const click=async name=>button(name).first().click()
-      const league=await call('leagues',{name:'Grupo de teste',season:{name:'Dezembro'}})
-      const season='seasons/'+league.season.id
-      const challenge=await call('leagues/'+league.id+'/challenges',{season:league.season.id,goal:1,name:'Frequência'})
-      await call('leagues/'+league.id+'/challenges/'+challenge.id+'/join',{})
-      await call(season+'/start',{})
+      const click = async (name) => button(name).first().click()
+      const league = await call('leagues', { name: 'Grupo de teste', season: { name: 'Dezembro' } })
+      const season = 'seasons/' + league.season.id
+      const challenge = await call('leagues/' + league.id + '/challenges', {
+        season: league.season.id,
+        goal: 1,
+        name: 'Frequência',
+      })
+      await call('leagues/' + league.id + '/challenges/' + challenge.id + '/join', {})
+      await call(season + '/start', {})
       await click('Treinos')
       await click('Nova ficha')
       await capture('criar')
@@ -90,25 +94,56 @@ async function preview() {
       await click('Supino reto')
       await click('Concluir • 3 de 30')
       await click('Subir Supino reto')
+      await click('Seg')
+      await page.getByLabel('Séries', { exact: true }).first().fill('2')
+      await page.getByLabel('Repetições', { exact: true }).first().fill('12')
       await click('Salvar ficha')
       await click('Treino A')
-      for(let i=0;i<3;i++){
-        await page.getByLabel('Reps',{exact:true}).fill('10')
-        await page.getByLabel('Carga (kg)',{exact:true}).fill('4')
+      await page.getByText('Treino A • Seg', { exact: true }).waitFor()
+      assert.equal(await page.getByLabel('Reps', { exact: true }).inputValue(), '12')
+      await capture('guiado')
+      for (let i = 0; i < 3; i++) {
+        await page.getByLabel('Reps', { exact: true }).fill('10')
+        await page.getByLabel('Carga (kg)', { exact: true }).fill('4')
         await click('Concluir série')
-        await page.getByText('Série 1',{exact:true}).waitFor()
-        await click(i===2?'Finalizar treino':'Próximo exercício')
+        await page.getByText('Série 1', { exact: true }).waitFor()
+        if (i === 1) {
+          await click('Concluir série')
+          await page.getByText('Série 2', { exact: true }).waitFor()
+        }
+        if (i === 2) await click('Encerrar com 1 série registrada')
+        else {
+          await click('Concluir exercício')
+          await page.getByText('Exercício ' + (i + 2) + ' de 3', { exact: true }).waitFor()
+          assert.equal(await page.getByLabel('Carga (kg)', { exact: true }).inputValue(), '0')
+          if (!i) await capture('automatico')
+        }
       }
-      await page.getByText('120 XP acumulados',{exact:true}).waitFor()
-      assert.equal((await call(season+'/ranking/me')).xp,120)
-      assert.equal(Number((await call('leagues/'+league.id+'/challenges'))[0].progress),1)
+      await page.getByText('120 XP acumulados', { exact: true }).waitFor()
+      assert.equal((await call(season + '/ranking/me')).xp, 120)
+      assert.equal(Number((await call('leagues/' + league.id + '/challenges'))[0].progress), 1)
+      const sessions = await call('workout-sessions/history')
+      assert.equal(Number(sessions[0].series), 6)
+      assert.equal((await call('workout-plans'))[0].NR_PROXIMO, 1)
       await capture('conclusao')
+      await click('Compartilhar no feed')
+      const caption = page.getByLabel('Mensagem pública')
+      const original = await caption.inputValue()
+      assert.ok(original && !original.includes('Treino A concluído'))
+      await click('Outra frase')
+      assert.notEqual(await caption.inputValue(), original)
+      await caption.fill('Meu texto de teste')
+      await click('Humor')
+      await click('Restaurar texto anterior')
+      assert.equal(await caption.inputValue(), 'Meu texto de teste')
+      await click('Turma')
+      await capture('legenda')
       await click('Voltar')
       await page.waitForTimeout(700)
       await click('Treinos')
       await click('TreinoLiga Coach')
       await click('Supino reto')
-      await page.getByText('4 kg',{exact:true}).waitFor()
+      await page.getByText('4 kg', { exact: true }).waitFor()
       await capture('coach')
       await click('Ver movimento 3D')
       await click('Reproduzir movimento')
@@ -125,10 +160,18 @@ async function preview() {
       await page.getByLabel('Texto da ficha').fill('Remada baixa, Rosca martelo\nSupino reto')
       await click('Conferir exercícios')
       await click('Salvar ficha')
-      await page.getByText('Ficha importada',{exact:true}).waitFor()
+      await page.getByText('Ficha importada', { exact: true }).waitFor()
+      await click('Biblioteca')
+      await click('Puxada frontal')
+      await click('Reproduzir movimento')
+      await page.waitForTimeout(900)
+      await click('Pausar movimento')
+      await capture('puxada')
       await page.close()
-      console.log('Editor, importação, 3D, Coach, sincronização, XP, desafio e ranking OK',width)
+      console.log('Editor, importação, 3D, Coach, sincronização, XP, desafio e ranking OK', width)
     }
-  } finally {await browser.close()}
+  } finally {
+    await browser.close()
+  }
 }
 preview()

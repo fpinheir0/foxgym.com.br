@@ -68,6 +68,26 @@ function login(register) {
     (register ? '' : btn('forgot', 'Esqueci minha senha')) +
     '</div>'
 }
+let programs = [],
+  movements = {}
+async function catalogAssets() {
+  if (!programs.length) {
+    const responses = await Promise.all(['/programs.json', '/moves.json'].map((path) => fetch(path)))
+    if (!responses.every((r) => r.ok)) throw Error('Catálogo temporariamente indisponível.')
+    ;[programs, movements] = await Promise.all(responses.map((r) => r.json()))
+  }
+}
+function player(id) {
+  const name = exercises.find((e) => e.ID === Number(id))?.TX_NOME
+  const file = movements[name]
+  return file
+    ? '<video aria-label="' +
+        escape(name) +
+        '" controls loop playsinline preload="metadata" src="/movements/' +
+        file +
+        '.mp4"></video><small>Movimento ilustrativo em revisão profissional.</small>'
+    : ''
+}
 const exercise = (id) => escape(exercises.find((e) => e.ID === id)?.TX_NOME)
 const letter = (i) => String.fromCharCode(65 + i)
 const names = (days) =>
@@ -83,7 +103,15 @@ const plans = async () =>
         btn('plan:' + p.ID, 'Abrir ficha', true),
     ),
   )
-async function show(i) {
+const captions = window.createCaptions()
+let lastDraft = ''
+function suggestCaption() {
+  const field = $('#post [name=text]')
+  lastDraft = field.value
+  field.value = captions.next($('#tone').value)
+  $('#post [data-do="undoCaption"]').hidden = !lastDraft
+}
+async function show(i, share = false) {
   page = i
   $('nav').innerHTML = tabs
     .map(
@@ -126,19 +154,51 @@ async function show(i) {
       btn('tab:1', 'Organizar treinos')
   }
   if (i === 1) {
+    await catalogAssets()
     exercises = await api('exercises')
     const history = await api('workout-sessions/history')
     html =
       title('Treinos') +
       (active ? btn('resume', 'Retomar treino', true) : '') +
       (await plans()) +
-      '<h2>Nova ficha</h2><p>Selecione um ou mais exercícios por treino. Catálogo sem mídia, pendente de revisão profissional.</p>' +
+      '<h2>Nova ficha</h2><p>Modelos em revisão profissional. Adapte a seleção com seu instrutor.</p>' +
+      '<label>Fichas prontas<select id="preset"><option value="">Montar do zero</option>' +
+      programs
+        .map(
+          (p, i) =>
+            '<option value="' +
+            i +
+            '">' +
+            escape(p.title + ' • ' + p.gear + ' • ' + p.level) +
+            '</option>',
+        )
+        .join('') +
+      '</select></label>' +
       form(
         'plan',
         input('name', 'Nome da ficha') +
-          '<label>Divisão<select name="division"><option>ABC</option><option>A</option><option>AB</option><option>ABCD</option><option>ABCDE</option></select></label><div id="days"></div>',
+          '<label>Divisão<select name="division"><option>ABC</option><option>A</option><option>AB</option><option>ABCD</option><option>ABCDE</option><option>ABCDEF</option><option>ABCDEFG</option></select></label><div id="days"></div>',
         'Salvar ficha',
       ) +
+      '<h2>TreinoLiga Coach</h2>' +
+      form(
+        'coach',
+        '<label>Exercício<select name="target">' +
+          exercises
+            .map(
+              (e) =>
+                '<option value="' +
+                e.ID +
+                '">' +
+                escape(e.TX_NOME) +
+                (movements[e.TX_NOME] ? ' • 3D' : '') +
+                '</option>',
+            )
+            .join('') +
+          '</select></label>',
+        'Consultar exercício',
+      ) +
+      '<div id="guide"></div>' +
       '<h2>Histórico</h2>' +
       list(history, (h) =>
         card(
@@ -160,7 +220,11 @@ async function show(i) {
       title('Comunidade') +
       form(
         'post',
-        input('text', 'Compartilhe uma atualização') +
+        '<label>Tom da legenda<select id="tone">' +
+          captions.styles.map((t) => '<option>' + t + '</option>').join('') +
+          '</select></label><label>Compartilhe uma atualização<textarea rows="4" name="text" required maxlength="800"></textarea></label>' +
+          btn('caption', 'Outra frase') +
+          '<button type="button" hidden data-do="undoCaption">Restaurar texto anterior</button>' +
           '<select name="visibility"><option value="private">Somente eu</option><option value="following">Seguidores mútuos</option><option value="public">Público</option></select>',
         'Publicar',
       ) +
@@ -236,21 +300,34 @@ async function show(i) {
       '</details>'
   }
   view.innerHTML = html
+  if (i === 2 && share) suggestCaption()
   if (i === 1) days()
 }
-function days() {
+function days(preset = []) {
   $('#days').innerHTML = [...$('[name=division]').value]
     .map(
-      (d) =>
+      (d, i) =>
         '<label>Treino ' +
         d +
         '<select multiple required size="5" name="' +
         d +
         '">' +
-        exercises
+        [...exercises]
+          .sort(
+            (a, b) =>
+              (preset[i]?.indexOf(b.TX_NOME) >= 0 ? 1 : 0) -
+                (preset[i]?.indexOf(a.TX_NOME) >= 0 ? 1 : 0) ||
+              (preset[i]?.indexOf(a.TX_NOME) ?? 0) - (preset[i]?.indexOf(b.TX_NOME) ?? 0),
+          )
           .map(
             (e) =>
-              '<option value="' + e.ID + '">' + escape(e.TX_GRUPO + ' · ' + e.TX_NOME) + '</option>',
+              '<option ' +
+              (preset[i]?.includes(e.TX_NOME) ? 'selected ' : '') +
+              'value="' +
+              e.ID +
+              '">' +
+              escape(e.TX_GRUPO + ' · ' + e.TX_NOME) +
+              '</option>',
           )
           .join('') +
         '</select></label>',
@@ -301,11 +378,15 @@ async function comments(id) {
     ) + form('comment-' + id, input('text', 'Comentário'), 'Comentar')
 }
 async function resume() {
+  await catalogAssets()
   const s = await api('workout-sessions/' + active)
   plan = await api('workout-plans/' + s.ID_FICHA)
   const ids = plan.TX_TREINOS[s.NR_TREINO]
   view.innerHTML =
     title(escape(plan.TX_NOME) + ' / ' + letter(s.NR_TREINO)) +
+    '<div id="demo">' +
+    player(ids[0]) +
+    '</div>' +
     '<small>DESCANSO</small><br><time>0 s</time>' +
     form(
       'set',
@@ -479,6 +560,27 @@ async function action(cmd, data, fd) {
       location.replace('/app')
       location.reload()
       return
+    case 'coach': {
+      const e = exercises.find((v) => v.ID === Number(data.target))
+      const history = await api('exercises/' + e.ID + '/history')
+      $('#guide').innerHTML = card(
+        '<h3>' +
+          escape(e.TX_NOME) +
+          '</h3>' +
+          player(e.ID) +
+          '<p>' +
+          (history.length
+            ? 'Carga máxima da última sessão • ' + Number(history[0].maxKg) + ' kg'
+            : 'Ainda sem sessões sincronizadas.') +
+          '</p><small>Mesmo grupo muscular • ' +
+          exercises
+            .filter((v) => v.TX_GRUPO === e.TX_GRUPO && v.ID !== e.ID)
+            .map((v) => escape(v.TX_NOME))
+            .join(', ') +
+          '</small>',
+      )
+      return
+    }
     case 'plan':
       if (data) {
         await api('workout-plans', {
@@ -520,7 +622,9 @@ async function action(cmd, data, fd) {
       const r = await api(session + '/finish', {})
       active = null
       say('Treino concluído e check-in registrado. +' + (r.xp || 0) + ' XP')
-      return show(0)
+      await show(0)
+      view.insertAdjacentHTML('afterbegin', btn('shareWorkout', 'Compartilhar no feed', true))
+      return
     }
     case 'manual':
       view.innerHTML =
@@ -553,6 +657,15 @@ async function action(cmd, data, fd) {
           ' XP',
       )
       return show(0)
+    case 'shareWorkout':
+      return show(2, true)
+    case 'caption':
+      suggestCaption()
+      return
+    case 'undoCaption':
+      $('#post [name=text]').value = lastDraft
+      $('#post [data-do="undoCaption"]').hidden = true
+      return
     case 'post':
       await api('posts', data)
       return show(2)
@@ -629,7 +742,18 @@ document.onsubmit = (e) => {
   run(e.target.id, Object.fromEntries(fd), fd)
 }
 document.onchange = (e) => {
-  if (e.target.name === 'division') days()
+  if (e.target.id === 'tone') suggestCaption()
+  if (e.target.id === 'preset') {
+    const p = programs[e.target.value]
+    $('#plan [name=name]').value = p?.title ?? ''
+    $('#plan [name=division]').value = 'ABCDEFG'.slice(0, p?.days.length ?? 3)
+    days(p?.days)
+  }
+  if (e.target.name === 'exercise' && $('#demo')) $('#demo').innerHTML = player(e.target.value)
+  if (e.target.name === 'division') {
+    $('#preset').value = ''
+    days()
+  }
   if (e.target.id === 'period') run('period')
 }
 login(location.hash === '#cadastro')

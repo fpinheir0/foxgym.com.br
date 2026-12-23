@@ -15,3 +15,11 @@ Base /api/v1. Envie JSON UTF-8 até 64 KiB e Authorization Bearer com o access_t
 ## Ligas em v1
 
 Veja [guia de uso](LEAGUES.md) e [OpenAPI](openapi.json). POST leagues devolve id, invite e season. O convite contém um código privado de uso limitado. POST invites/{code}/accept ativa o vínculo. POST seasons/{id}/join inscreve o membro, e POST seasons/{id}/start inicia a competição. O check-in elegível devolve leagues com league, season, name, xp e status. Consulte GET seasons/{id}/ranking e GET seasons/{id}/points. GET admin/leagues retorna contagens agregadas, GET admin/plans lista os planos. Ambos exigem administrador global. Os esquemas de resposta no OpenAPI ainda são genéricos.
+
+## Histórico por exercício
+
+GET /api/v1/exercises/{id}/history exige autenticação. Retorna até 30 sessões finalizadas do atleta, da mais recente à mais antiga. Campos ID, DH_FIM em UTC, series, maxKg, reps e volume. Retorna lista vazia sem registros e 404 para exercício inexistente. O editor reutiliza POST /workout-plans sem alteração de contrato.
+
+POST /workout-plans aceita goals opcional, alinhado com days por posição. Cada item contém weekday (0 livre, 1 segunda até 7 domingo) e targets na ordem dos exercícios, com sets e reps inteiros positivos. Limites de 200 séries por dia e 500 repetições por série. A resposta individual devolve TX_METAS ou null nas fichas anteriores. A sincronização preserva exclusivamente séries registradas.
+
+Os 104 vídeos usam a rota de arquivos /movements/{slug}.mp4 com suporte a intervalos. O script público /captions.js gera texto no dispositivo. Não houve alteração nos contratos autenticados de posts, comentários ou mídia.

@@ -369,7 +369,52 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object"
+                "type": "object",
+                "properties": {
+                  "goals": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 7,
+                    "description": "Mesma ordem de days. Até 200 séries por dia.",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "targets"
+                      ],
+                      "properties": {
+                        "weekday": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 7
+                        },
+                        "targets": {
+                          "type": "array",
+                          "minItems": 1,
+                          "maxItems": 30,
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "sets",
+                              "reps"
+                            ],
+                            "properties": {
+                              "sets": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 200
+                              },
+                              "reps": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 500
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
               },
               "example": {
                 "name": "ABC",
@@ -383,6 +428,35 @@
                   [
                     3
                   ]
+                ],
+                "goals": [
+                  {
+                    "weekday": 1,
+                    "targets": [
+                      {
+                        "sets": 3,
+                        "reps": 10
+                      }
+                    ]
+                  },
+                  {
+                    "weekday": 3,
+                    "targets": [
+                      {
+                        "sets": 3,
+                        "reps": 10
+                      }
+                    ]
+                  },
+                  {
+                    "weekday": 5,
+                    "targets": [
+                      {
+                        "sets": 3,
+                        "reps": 10
+                      }
+                    ]
+                  }
                 ]
               }
             }
@@ -5889,6 +5963,88 @@
               },
               "example": {}
             }
+          }
+        }
+      }
+    },
+    "/exercises/{id}/history": {
+      "get": {
+        "summary": "Últimas 30 sessões concluídas pelo atleta com este exercício",
+        "parameters": [
+          {
+            "in": "path",
+            "required": true,
+            "name": "id",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Somente sessões da conta autenticada, em ordem decrescente de conclusão",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "maxItems": 30,
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "ID": {
+                            "type": "integer"
+                          },
+                          "DH_FIM": {
+                            "type": "string",
+                            "description": "UTC"
+                          },
+                          "series": {
+                            "type": "integer"
+                          },
+                          "maxKg": {
+                            "type": "string"
+                          },
+                          "reps": {
+                            "type": "string"
+                          },
+                          "volume": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "409": {
+            "$ref": "#/components/responses/409"
+          },
+          "422": {
+            "$ref": "#/components/responses/422"
+          },
+          "429": {
+            "$ref": "#/components/responses/429"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
           }
         }
       }

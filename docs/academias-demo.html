@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="pt-BR">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" /><title>
+    TreinoLiga Business • Simulação
+  </title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #0a0a0a;
+      color: white;
+      font: 16px/1.45 system-ui;
+    }
+    main {
+      max-width: 940px;
+      margin: auto;
+      padding: 20px;
+    }
+    header,
+    nav,
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      justify-content: space-between;
+      flex-wrap: wrap;
+    }
+    header {
+      padding: 12px 0 24px;
+      border-bottom: 1px solid #303030;
+    }
+    strong {
+      font: bold italic 26px Arial;
+    }
+    em,
+    b {
+      color: #ff7900;
+    }
+    small,
+    p,
+    label {
+      color: #bcbcc5;
+    }
+    small {
+      font-size: 13px;
+    }
+    nav {
+      padding: 20px 0;
+    }
+    nav button {
+      flex: 1;
+    }
+    button,
+    input,
+    select {
+      min-height: 46px;
+      border-radius: 12px;
+      border: 1px solid #373737;
+      padding: 10px 14px;
+      color: white;
+      background: #1c1c1e;
+      font: inherit;
+      max-width: 100%;
+    }
+    button {
+      cursor: pointer;
+      font-weight: 650;
+    }
+    button:hover,
+    button[aria-pressed='true'] {
+      border-color: #ff7900;
+      background: #351b0a;
+      color: #ff9a41;
+    }
+    button.primary {
+      background: #ff7900;
+      color: #140d07;
+      border: 0;
+    }
+    section,
+    article {
+      padding: 20px;
+      background: #141414;
+      border: 1px solid #303030;
+      border-radius: 18px;
+      margin: 16px 0;
+    }
+    section {
+      background: linear-gradient(125deg, #351806, #151515 68%);
+      border-color: #703b16;
+    }
+    h1,
+    h2,
+    h3,
+    p {
+      margin: 6px 0 12px;
+      overflow-wrap: anywhere;
+    }
+    h2 {
+      font-size: 20px;
+    }
+    form {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      align-items: end;
+    }
+    label {
+      display: grid;
+      gap: 6px;
+      flex: 1;
+      min-width: 135px;
+    }
+    input,
+    select {
+      width: 100%;
+    }
+    .line {
+      padding: 14px 0;
+      border-bottom: 1px solid #303030;
+      overflow-wrap: anywhere;
+    }
+    .line:last-child {
+      border: 0;
+    }
+    output {
+      color: #86efac;
+    }
+    footer {
+      margin-top: 30px;
+      border-top: 1px solid #303030;
+      padding: 16px 0;
+    }
+    @media (max-width: 560px) {
+      main {
+        padding: 12px;
+      }
+      article,
+      section {
+        padding: 16px;
+      }
+      nav {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+      }
+      h1 {
+        font-size: 25px;
+      }
+    }
+  </style>
+  <main>
+    <header>
+      <strong><em>Treino</em>Liga <small>BUSINESS</small></strong
+      ><small>Protótipo local • dados fictícios</small>
+    </header>
+    <nav id="roles"></nav>
+    <output aria-live="polite"></output>
+    <div id="view"></div>
+    <footer>
+      <small
+        >Simulação sem autenticação, servidor ou envio de mensagens. Use apenas dados fictícios.
+        Recarregue para reiniciar.</small
+      >
+    </footer>
+  </main>
+  <script>
+    const $ = (s) => document.querySelector(s),
+      esc = (s) =>
+        String(s)
+          .replaceAll('&', '&amp;')
+          .replaceAll('<', '&lt;')
+          .replaceAll('>', '&gt;')
+          .replaceAll('"', '&quot;')
+    const roles = ['Master', 'Admin da academia', 'Coach', 'Aluno']
+    const gym = (name, doc) => ({ name, doc, people: [] })
+    const gyms = [gym('Arena Sul', 'DEMO-01'), gym('Estação Norte', 'DEMO-02')]
+    const person = (name, role) => ({ name, role, active: true, coach: -1, plans: [] })
+    gyms[0].people = [
+      person('Luana', 'Coach'),
+      person('Rafael', 'Aluno'),
+      person('Ana', 'Aluno'),
+      person('João', 'Coach'),
+    ]
+    gyms[0].people[1].coach = 0
+    gyms[0].people[2].coach = 3
+    gyms[1].people = [person('Pedro', 'Coach'), person('Lia', 'Aluno')]
+    gyms[1].people[1].coach = 0
+    let role = 0,
+      unit = 0,
+      who = 0
+    const buttons = (key, title, i, primary = false) =>
+      '<button data-key="' +
+      key +
+      '" data-id="' +
+      i +
+      '" class="' +
+      (primary ? 'primary' : '') +
+      '">' +
+      title +
+      '</button>'
+    const opts = (list, picked) =>
+      list
+        .map(
+          ([i, label]) =>
+            '<option value="' +
+            i +
+            '" ' +
+            (i === picked ? 'selected' : '') +
+            '>' +
+            esc(label) +
+            '</option>',
+        )
+        .join('')
+    function render(message = '') {
+      const g = gyms[unit],
+        p = g.people,
+        select = (r) => p.flatMap((v, i) => (v.role === r && v.active ? [[i, v.name]] : [])),
+        coaches = select('Coach'),
+        students = select('Aluno')
+      $('#roles').innerHTML = roles
+        .map(
+          (r, i) =>
+            '<button data-key="role" data-id="' +
+            i +
+            '" aria-pressed="' +
+            (i === role) +
+            '">' +
+            r +
+            '</button>',
+        )
+        .join('')
+      $('output').textContent = message
+      let html = ''
+      if (!role) {
+        html =
+          '<section><b>STARTFOX • PLATAFORMA</b><h1>' +
+          gyms.length +
+          ' academias</h1><p>Selecione uma academia para simular a gestão local.</p></section><article><h2>Nova academia</h2><form id="new"><label>Nome fantasia<input name="name" required maxlength="60"></label><label>CNPJ fictício<input name="doc" required maxlength="20"></label><button class="primary">Cadastrar</button></form></article><article>' +
+          gyms
+            .map(
+              (a, i) =>
+                '<div class="row line"><div>' +
+                esc(a.name) +
+                '<br><small>' +
+                esc(a.doc) +
+                '</small></div>' +
+                buttons('unit', 'Abrir academia', i) +
+                '</div>',
+            )
+            .join('') +
+          '</article>'
+      } else {
+        html =
+          '<section><b>' +
+          esc(g.name) +
+          '</b><h1>' +
+          ['', 'Pessoas e convites', 'Meus alunos', 'Minhas fichas'][role] +
+          '</h1><p>' +
+          coaches.length +
+          ' coaches • ' +
+          students.length +
+          ' alunos ativos</p></section>'
+        if (role === 1) {
+          html +=
+            '<article><h2>Simular convite</h2><form id="invite"><label>Nome fictício<input name="name" required maxlength="60"></label><label>Perfil<select name="role"><option>Aluno</option><option>Coach</option></select></label><button class="primary">Criar convite</button></form></article><article>'
+          p.forEach((v, i) => {
+            if (v.removed) return
+            html +=
+              '<div class="line row"><div>' +
+              esc(v.name) +
+              '<br><small>' +
+              v.role +
+              (v.active ? ' • ativo' : ' • aguardando aceite') +
+              '</small></div>' +
+              (v.active && v.role === 'Aluno'
+                ? '<label>Responsável<select data-student="' +
+                  i +
+                  '">' +
+                  opts([[-1, 'Sem coach'], ...coaches], v.coach) +
+                  '</select></label>'
+                : '') +
+              (!v.active ? buttons('accept', 'Simular aceite', i, true) : '') +
+              buttons('remove', v.active ? 'Desvincular' : 'Revogar', i) +
+              '</div>'
+          })
+          html += '</article>'
+        } else {
+          const choices = role === 2 ? coaches : students
+          if (!choices.some(([i]) => i === who)) who = choices[0]?.[0] ?? -1
+          if (who < 0) html += '<p>Nenhuma pessoa ativa neste perfil.</p>'
+          else {
+            html +=
+              '<label>Simular acesso de<select id="who">' + opts(choices, who) + '</select></label>'
+            const visible = students.filter(([i]) => (role === 2 ? p[i].coach === who : i === who))
+            if (!visible.length) html += '<article>Nenhum aluno atribuído.</article>'
+            for (const [i, name] of visible) {
+              const v = p[i],
+                last = v.plans.at(-1)
+              html +=
+                '<article><h2>' +
+                esc(name) +
+                '</h2><p>' +
+                (last
+                  ? 'Versão ' +
+                    v.plans.length +
+                    ' • ' +
+                    esc(last.day) +
+                    ' • ' +
+                    esc(last.name) +
+                    ' • ' +
+                    last.sets +
+                    ' × ' +
+                    last.reps +
+                    '<br>' +
+                    (last.accepted ? 'Ficha aceita' : 'Aguardando aceite')
+                  : 'Nenhuma ficha enviada') +
+                '</p>'
+              if (role === 2)
+                html +=
+                  '<form data-to="' +
+                  i +
+                  '"><label>Dia<select name="day"><option>Segunda</option><option>Quarta</option><option>Sexta</option></select></label><label>Exercício<select name="name"><option>Agachamento livre</option><option>Supino reto</option><option>Elevação lateral</option></select></label><label>Séries<input name="sets" type="number" required min="1" max="20" value="3"></label><label>Repetições<input name="reps" type="number" required min="1" max="100" value="10"></label><button class="primary">Enviar ficha</button></form>'
+              else if (last && !last.accepted) html += buttons('use', 'Aceitar ficha', i, true)
+              html += '</article>'
+            }
+          }
+        }
+      }
+      $('#view').innerHTML = html
+    }
+    document.onclick = (e) => {
+      const k = e.target.dataset.key,
+        i = Number(e.target.dataset.id),
+        p = gyms[unit].people
+      if (!k) return
+      if (k === 'role') {
+        role = i
+        who = 0
+      }
+      if (k === 'unit') {
+        unit = i
+        role = 1
+      }
+      if (k === 'accept') p[i].active = true
+      if (k === 'remove') {
+        p[i].active = false
+        p[i].removed = true
+        p.forEach((v) => {
+          if (v.coach === i) v.coach = -1
+        })
+      }
+      if (k === 'use') p[i].plans.at(-1).accepted = true
+      render(k === 'remove' ? 'Vínculo ou convite encerrado nesta academia.' : '')
+    }
+    document.onchange = (e) => {
+      if (e.target.id === 'who') {
+        who = Number(e.target.value)
+        render()
+      } else if (e.target.dataset.student !== undefined) {
+        gyms[unit].people[e.target.dataset.student].coach = Number(e.target.value)
+        render('Responsável atualizado.')
+      }
+    }
+    document.onsubmit = (e) => {
+      e.preventDefault()
+      const v = Object.fromEntries(new FormData(e.target)),
+        p = gyms[unit].people
+      if (e.target.id === 'new') {
+        if (gyms.some((a) => a.doc === v.doc)) return render('Identificador já usado.')
+        gyms.push(gym(v.name, v.doc))
+        render('Academia criada na simulação.')
+      } else if (e.target.id === 'invite') {
+        p.push({ ...person(v.name, v.role), active: false })
+        render('Convite simulado. Use o botão de aceite para continuar.')
+      } else {
+        const student = p[e.target.dataset.to]
+        if (!student.active || student.coach !== who) return
+        student.plans.push(v)
+        render('Ficha enviada. Abra Aluno para simular o aceite.')
+      }
+    }
+    render()
+  </script>
+</html>

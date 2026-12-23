@@ -1,3 +1,87 @@
+import { articulated } from './advanced.ts'
+const originals = new Set([
+  'bench',
+  'lateral',
+  'front',
+  'curl',
+  'alternate',
+  'squat',
+  'calf',
+  'shrug',
+  'bar',
+])
+const cameras = new Map<string, { x: number; y: number; scale: number }>()
+export function preferredAngle(move: string) {
+  if (
+    [
+      'squat',
+      'plank',
+      'pushup',
+      'lumbar',
+      'superman',
+      'birddog',
+      'romanbench',
+      'nordic',
+      'ballcurl',
+      'hipthrust',
+      'inverted',
+      'deadbug',
+      'bridge',
+      'crunch',
+      'legraise',
+      'reversecrunch',
+      'bike',
+      'run',
+      'walk',
+      'burpee',
+      'swing',
+      'goodmorning',
+      'pronecurl',
+      'erg',
+      'stepup',
+      'standingcurl',
+      'split',
+      'lunge',
+      'front',
+      'legpress',
+      'presscalf',
+      'hack',
+      'extension',
+      'seatedcurl',
+      'kickback',
+      'skull',
+      'inclinecurl',
+      'spider',
+      'french',
+      'wrist',
+      'reversewrist',
+      'curl',
+      'preacher',
+      'straightarm',
+    ].includes(move)
+  )
+    return 2
+  if (
+    [
+      'lateral',
+      'jack',
+      'bandwalk',
+      'sidestep',
+      'abduction',
+      'pecdeck',
+      'cross',
+      'arnold',
+      'pulldown',
+      'pullup',
+      'hang',
+      'yraise',
+      'external',
+      'internal',
+    ].includes(move)
+  )
+    return 0
+  return 1
+}
 type P = [number, number, number]
 type Solid = { a: P; b: P; r: number; tone: number }
 const { sin, cos, PI } = Math
@@ -25,7 +109,7 @@ function body(move: string, phase: number) {
   ]
   const shoulder = 54 + (move === 'shrug' ? 5 * t : 0)
   if (bench) {
-    for(let z=-84;z<6;z+=6)rod([0,40,z],[0,40,z+6],6,3)
+    for (let z = -84; z < 6; z += 6) rod([0, 40, z], [0, 40, z + 6], 6, 3)
     for (const j of [-74, 0]) rod([0, 3, j], [0, 36, j], 4, 3)
   }
   rod(spine(0, -2), spine(0, 17), 13, 2)
@@ -59,8 +143,8 @@ function body(move: string, phase: number) {
       const a = -0.31 + 1.45 * t
       elbow = [side * (20 + 31 * cos(a) * 0.8), origin[1] + 31 * sin(a), origin[2] + 31 * cos(a) * 0.6]
       const dx = 43 - Math.abs(elbow[0]),
-        dz = -43 - 9*t - elbow[2]
-      hand = [side * 43, elbow[1] + Math.sqrt(29 ** 2 - dx ** 2 - dz ** 2), -43-9*t]
+        dz = -43 - 9 * t - elbow[2]
+      hand = [side * 43, elbow[1] + Math.sqrt(29 ** 2 - dx ** 2 - dz ** 2), -43 - 9 * t]
     } else {
       const lateral = move === 'lateral',
         angle = squat ? 1.48 : move === 'front' || lateral ? 0.1 + 1.43 * t : 0.06
@@ -78,7 +162,9 @@ function body(move: string, phase: number) {
     rod(hand, hand, 4.8)
     if (bench || move === 'bar') {
       const width = bench ? 81 : 49
-      if(side===1) for(let x=-width;x<width;x+=6)rod([x,hand[1],hand[2]],[Math.min(x+6,width),hand[1],hand[2]],1.6,3)
+      if (side === 1)
+        for (let x = -width; x < width; x += 6)
+          rod([x, hand[1], hand[2]], [Math.min(x + 6, width), hand[1], hand[2]], 1.6, 3)
       for (const delta of [0, 5])
         rod(
           [side * (width - 10 + delta), hand[1], hand[2]],
@@ -98,16 +184,64 @@ function body(move: string, phase: number) {
   }
   return parts
 }
-export function pose(move:string,phase:number,angle:number){
+function scene(move: string, phase: number, angle: number) {
+  const yaw = [0, ['incline', 'decline', 'inverted', 'diamond'].includes(move) ? 1.18 : 1, PI / 2][
+      angle
+    ],
+    pitch = angle === 2 ? 0.045 : 0.13
+  const cy = cos(yaw),
+    sy = sin(yaw),
+    cp = cos(pitch),
+    sp = sin(pitch)
+  function project([x, y, z]: P) {
+    const d = x * sy + z * cy
+    return { x: x * cy - z * sy, y: d * sp - y * cp, depth: d * cp + y * sp }
+  }
+  const key = move + ':' + angle
+  let camera = cameras.get(key)
+  if (!camera) {
+    // One fixed frame for the entire cycle avoids zoom and camera drift during the repetition.
+    let left = Infinity,
+      right = -Infinity,
+      top = Infinity,
+      bottom = -Infinity
+    for (let i = 0; i < 32; i++)
+      for (const { a, b, r } of articulated(move, (i * PI) / 16))
+        for (const v of [a, b]) {
+          const p = project(v)
+          left = Math.min(left, p.x - r)
+          right = Math.max(right, p.x + r)
+          top = Math.min(top, p.y - r)
+          bottom = Math.max(bottom, p.y + r)
+        }
+    const scale = Math.min(330 / (right - left), 220 / (bottom - top), 2.28)
+    camera = { scale, x: 180 - (scale * (left + right)) / 2, y: 235 - scale * bottom }
+    cameras.set(key, camera)
+  }
+  const { x, y, scale } = camera
+  function place(v: P) {
+    const p = project(v)
+    return { x: x + p.x * scale, y: y + p.y * scale, depth: p.depth }
+  }
+  return articulated(move, phase)
+    .map(({ a, b, r, tone }) => {
+      const u = place(a),
+        v = place(b)
+      return { u, v, r: r * scale, tone, depth: (u.depth + v.depth) / 2 }
+    })
+    .sort((a, b) => a.depth - b.depth)
+}
+export function pose(move: string, phase: number, angle: number) {
+  if (!originals.has(move)) return scene(move, phase, angle)
   const bench = move === 'bench',
     scale = bench ? 1.46 : 1.2
-  const yaw = [0,bench?1.15:0.8,PI / 2][angle],
+  const yaw = [0, bench ? 1.15 : 0.8, PI / 2][angle],
     pitch = bench ? 0.24 : 0.09
   function project([x, y, z]: P) {
     const depth = sin(yaw) * x + cos(yaw) * z
     return {
       x: 180 + scale * (cos(yaw) * x - sin(yaw) * z),
-      y: (bench?214:230) - scale * (y * cos(pitch) - depth * sin(pitch)),
+      y: (bench ? 214 : 230) - scale * (y * cos(pitch) - depth * sin(pitch)),
       depth: depth * cos(pitch) + y * sin(pitch),
     }
   }
@@ -118,5 +252,5 @@ export function pose(move:string,phase:number,angle:number){
       return { u, v, r: r * scale, tone, depth: (u.depth + v.depth) / 2 }
     })
     .sort((a, b) => a.depth - b.depth)
-return solids
+  return solids
 }

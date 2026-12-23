@@ -18,3 +18,11 @@ TreinoLiga · Renovação confirmada. Inventário e migração da marca iniciado
 2. Migração 008, API v1 e fluxo de cadastro até pontuação em duas ligas. Testados isolamento, repetição, estorno, moderação, revisão, transferência, desafio, concorrência e histórico.
 3. Assistente, liga, mural, equipe, classificação e painel. Exportações Expo Web, Android e iOS concluídas. A suíte visual passou em banco separado nas três larguras. Os testes foram separados para evitar concorrência pelo limite de requisições local.
 4. Migração 009, classificação coletiva congelada, exportação pessoal ampliada e fechamento CLI. Regressão HTTP e Chrome de 390 px aprovada após a migração. Nenhum agendamento de produção, publicação ou cobrança. Pendências em FEATURE_STATUS.md.
+
+## Treinos guiados • implementação local
+
+Editor de 1 a 7 dias, até 30 exercícios por dia, oito programas, filtros, importação textual e cópias. Implementado histórico individual com autorização por sessão e Coach por consulta. Nove modelos de movimento, controles Expo e nove vídeos para web. Testes em MariaDB descartável, Expo Web e Chrome aprovados. Exportações Android e iOS concluídas. Revisões profissional e em aparelhos físicos pendentes. Não houve publicação.
+
+Treino guiado • migração 010 em banco descartável e demonstração local. Testes HTTP, Chrome e Expo Web em três larguras. Emulador Android com cópia da ficha Primeiros passos, duas séries simuladas e nenhuma finalização de sessão no dispositivo. Simulação B2B offline validada separadamente.
+
+Catálogo completo • acrescentadas 95 animações aos nove movimentos originais. Revisão visual por amostra de posições, ajuste de câmeras, testes geométricos em três ângulos, 104 MP4 reproduzidos no Chrome. Criadas 36 legendas e controles de edição no Expo e na web. Testados emulador Android, Expo Web, TypeScript, PHP e MariaDB descartável. Nenhuma publicação externa. Validação de educação física pendente.

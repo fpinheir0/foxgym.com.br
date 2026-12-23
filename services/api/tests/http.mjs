@@ -32,6 +32,43 @@ const get = (path) => call(path, undefined, a)
 const post = (path, data) => call(path, data, a)
 assert.ok((await get('exercises')).length >= 100)
 const plan = (await post('workout-plans', { name: 'ABC', days: [[1], [2], [3]] })).ID
+const guide = {
+  name: 'Guiado',
+  days: [[1, 2]],
+  goals: [
+    {
+      weekday: 1,
+      targets: [
+        { sets: 2, reps: 12 },
+        { sets: 3, reps: 8 },
+      ],
+    },
+  ],
+}
+const guided = await post('workout-plans', guide)
+assert.deepEqual((await get('workout-plans/' + guided.ID)).TX_METAS, guide.goals)
+for (const g of [
+  [],
+  [{ weekday: 9, targets: guide.goals[0].targets }],
+  [{ targets: [] }],
+  [
+    {
+      targets: [
+        { sets: 200, reps: 10 },
+        { sets: 1, reps: 10 },
+      ],
+    },
+  ],
+  [
+    {
+      targets: [
+        { sets: 1, reps: 0 },
+        { sets: 1, reps: 10 },
+      ],
+    },
+  ],
+])
+  await call('workout-plans', { ...guide, goals: g }, a, 422)
 const session = (await post('workout-sessions', { uuid: randomUUID(), plan })).id
 const set = { uuid: randomUUID(), exercise: 1, reps: 8, kg: 12 }
 const path = 'workout-sessions/' + session
@@ -55,10 +92,10 @@ const second = { ...user, email: randomUUID() + '@example.test' }
 await call('auth/register', second)
 const b = (await call('auth/login', second)).access_token
 await call('workout-plans/' + plan, undefined, b, 404)
-assert.deepEqual(await call('exercises/1/history',undefined,b),[])
-assert.equal(Number((await get('exercises/1/history'))[0].maxKg),12)
-assert.equal(Number((await get('exercises/1/history'))[0].volume),96)
-await call('exercises/999999/history',undefined,b,404)
+assert.deepEqual(await call('exercises/1/history', undefined, b), [])
+assert.equal(Number((await get('exercises/1/history'))[0].maxKg), 12)
+assert.equal(Number((await get('exercises/1/history'))[0].volume), 96)
+await call('exercises/999999/history', undefined, b, 404)
 assert.deepEqual(await call('progress/measurements', undefined, b), [])
 const results = await Promise.all(
   [18761, 18762].map((port) =>
@@ -147,8 +184,8 @@ await call('admin/posts', undefined, b)
 await call('admin/users', undefined, b, 403)
 role('admin')
 assert.equal((await call('admin/users', undefined, b)).length, 2)
-assert.equal((await call('admin/plans',undefined,b)).length,3)
-assert.equal((await call('admin/leagues',undefined,b)).seasons,0)
+assert.equal((await call('admin/plans', undefined, b)).length, 3)
+assert.equal((await call('admin/leagues', undefined, b)).seasons, 0)
 const code = (kind) =>
   readFileSync(
     process.env.MAIL_TEST_DIR +
@@ -172,5 +209,5 @@ await call('auth/reset-password', reset)
 await call('auth/reset-password', reset, null, 422)
 await call('auth/login', { email: second.email, password: reset.password })
 console.log('RBAC, verificação e recuperação sandbox OK')
-import {testLeagues} from './leagues.mjs'
+import { testLeagues } from './leagues.mjs'
 await testLeagues(call)

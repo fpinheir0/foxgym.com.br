@@ -21,3 +21,7 @@ Content-Type: application/json
 ###
 GET {{api}}/rankings?period=week
 Authorization: Bearer {{$dotenv TEST_ACCESS}}
+
+###
+GET {{api}}/exercises/1/history
+Authorization: Bearer {{$dotenv TEST_ACCESS}}

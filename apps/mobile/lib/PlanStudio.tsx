@@ -5,7 +5,20 @@ import { c, photos } from './theme'
 import { Demo, hasDemo } from './TrainingDemo'
 
 type Exercise = { ID: number; TX_NOME: string; TX_GRUPO: string }
-export type Draft = { TX_NOME: string; TX_TREINOS: number[][] }
+import { type DayGoal, weekdays } from './guided'
+export type Draft = { TX_NOME: string; TX_TREINOS: number[][]; TX_METAS?: DayGoal[] | null }
+type Values = { sets: string; reps: string }
+function settings(plan?: Draft) {
+  return (plan?.TX_TREINOS ?? [[], [], []]).map((ids, i) => {
+    const g = plan?.TX_METAS?.[i]
+    const fields: Record<number, Values> = {}
+    ids.forEach((id, j) => {
+      const t = g?.targets[j]
+      if (t) fields[id] = { sets: String(t.sets), reps: String(t.reps) }
+    })
+    return { weekday: g?.weekday ?? 0, fields }
+  })
+}
 import programs from './programs.json'
 const norm = (v: string) =>
   v
@@ -32,7 +45,7 @@ export function PlanStudio({
   catalog: Exercise[]
   initial?: Draft
   close: () => void
-  save: (name: string, days: number[][]) => Promise<void>
+  save: (name: string, days: number[][], goals: DayGoal[]) => Promise<void>
   top: () => void
 }) {
   const [page, setPage] = useState(initial ? 3 : 0),
@@ -40,6 +53,32 @@ export function PlanStudio({
   const [name, title] = useState(initial ? initial.TX_NOME.slice(0, 70) + ' • cópia' : 'Minha ficha')
   const [days, setDays] = useState<number[][]>(initial?.TX_TREINOS ?? [[], [], []]),
     [day, select] = useState(0)
+  const [prefs, setPrefs] = useState(() => settings(initial))
+  const values = (i: number, id: number) => prefs[i].fields[id] ?? { sets: '3', reps: '10' }
+  function change(id: number, key: keyof Values, text: string) {
+    setPrefs(
+      prefs.map((p, i) =>
+        i !== day
+          ? p
+          : {
+              ...p,
+              fields: {
+                ...p.fields,
+                [id]: { ...values(i, id), [key]: text.replace(/[^0-9]/g, '').slice(0, 3) },
+              },
+            },
+      ),
+    )
+  }
+  const goalsByDay = days.map((d, i) => ({
+    weekday: prefs[i].weekday,
+    targets: d.map((id) => ({ sets: Number(values(i, id).sets), reps: Number(values(i, id).reps) })),
+  }))
+  const validTargets = goalsByDay.every(
+    (g) =>
+      g.targets.every((t) => t.sets > 0 && t.reps > 0 && t.reps <= 500) &&
+      g.targets.reduce((a, t) => a + t.sets, 0) <= 200,
+  )
   const [gear, equip] = useState(0),
     [level, experience] = useState(0),
     [goal, focus] = useState(0),
@@ -83,6 +122,7 @@ export function PlanStudio({
     )
       return warn('Use 1 a 7 dias, com até 30 exercícios diferentes por dia.')
     title(label)
+    setPrefs(settings({ TX_NOME: label, TX_TREINOS: mapped }))
     setDays(mapped)
     select(0)
     from(page)
@@ -131,6 +171,7 @@ export function PlanStudio({
               icon="add-circle"
               on={() => {
                 title('Minha ficha')
+                setPrefs(settings())
                 setDays([[], [], []])
                 select(0)
                 from(0)
@@ -248,6 +289,7 @@ export function PlanStudio({
                 key={i}
                 label={'Dia ' + letter(i)}
                 on={() => {
+                  warn('')
                   select(i)
                   view('')
                 }}
@@ -272,6 +314,7 @@ export function PlanStudio({
                 on={() => {
                   warn('')
                   select(days.length)
+                  setPrefs([...prefs, { weekday: 0, fields: {} }])
                   setDays([...days, []])
                   view('')
                 }}
@@ -289,6 +332,7 @@ export function PlanStudio({
                 on={() => {
                   if (note !== 'Toque novamente para remover o dia.')
                     return warn('Toque novamente para remover o dia.')
+                  setPrefs(prefs.filter((_, i) => i !== day))
                   setDays(days.filter((_, i) => i !== day))
                   select(0)
                   view('')
@@ -297,6 +341,26 @@ export function PlanStudio({
               />
             )}
           </View>
+          <Small>Dia da semana • opcional, sem alterar a sequência</Small>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {weekdays.map((label, n) => (
+              <Tap
+                key={label}
+                label={label}
+                on={() => setPrefs(prefs.map((p, i) => (i === day ? { ...p, weekday: n } : p)))}
+              >
+                <View
+                  style={[
+                    s.pill,
+                    { padding: 10, backgroundColor: prefs[day].weekday === n ? c.tint : c.card },
+                  ]}
+                >
+                  <T color={prefs[day].weekday === n ? c.orange : c.white}>{label}</T>
+                </View>
+              </Tap>
+            ))}
+          </View>
+          <Small>Metas de exemplo. Ajuste as séries e repetições conforme a sua ficha.</Small>
           {current.map((id, i) => {
             const e = exercise(id)
             return (
@@ -326,6 +390,24 @@ export function PlanStudio({
                     on={() => update(current.filter((n) => n !== id))}
                   />
                 </View>
+                <View style={{ flexDirection: 'row', gap: 12 }}>
+                  <View style={{ flex: 1 }}>
+                    <Field
+                      numeric
+                      label="Séries"
+                      value={values(day, id).sets}
+                      set={(text) => change(id, 'sets', text)}
+                    />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Field
+                      numeric
+                      label="Repetições"
+                      value={values(day, id).reps}
+                      set={(text) => change(id, 'reps', text)}
+                    />
+                  </View>
+                </View>
                 {hasDemo(e.TX_NOME) && (
                   <Tap
                     label={'Ver movimento ' + e.TX_NOME}
@@ -351,6 +433,11 @@ export function PlanStudio({
               go(4)
             }}
           />
+          {!validTargets && (
+            <Small>
+              Confira todos os dias. Use 1 a 500 repetições e até 200 séries no total por dia.
+            </Small>
+          )}
           {!valid && (
             <Small>
               Preencha o nome com até 80 caracteres e selecione ao menos um exercício em cada dia.
@@ -358,11 +445,11 @@ export function PlanStudio({
           )}
           <Button
             title="Salvar ficha"
-            disabled={!valid || busy}
+            disabled={!valid || !validTargets || busy}
             on={async () => {
               wait(true)
               try {
-                await save(name.trim(), days)
+                await save(name.trim(), days, goalsByDay)
               } finally {
                 wait(false)
               }

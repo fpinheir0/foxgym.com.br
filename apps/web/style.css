@@ -245,6 +245,7 @@ ol {
 html {
   scroll-padding-bottom: 100px;
 }
+video {display:block;width:100%;max-width:560px;margin:12px auto;border:1px solid #303030;border-radius:16px;background:#141414}
 body[inert] {
   cursor: progress;
 }

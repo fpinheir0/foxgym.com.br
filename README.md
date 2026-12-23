@@ -3,6 +3,8 @@ Seu treino. Sua liga. Sua evolução.
 
 Em desenvolvimento. Consulte [arquitetura](docs/ARCHITECTURE.md) e [estado](docs/FEATURE_STATUS.md).
 
+[Prévia local de treinos com 10 telas e 104 vídeos](docs/treinos-local.html) · [Guia de programas](docs/TRAINING.md)
+
 ## Desenvolvimento local
 
 Use exclusivamente dados sintéticos. Versão parcial, sem liberação para produção. A identidade da raposa é uma proposta para o produto.

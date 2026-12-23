@@ -22,3 +22,9 @@ O runtime atual usa extensões nativas. Composer é necessário para ferramentas
 
 ## Produção e rollback
 Publicação bloqueada até homologação, aprovação manual e resolução dos riscos em SECURITY.md. Os domínios www, app, admin e api são planejados. Não há roteamento separado validado. Desative escrita, preserve evidências, retorne à release anterior e, se incompatível, restaure o banco correspondente em instância separada. Reconcilie escritas recentes antes de reabrir. Nenhum deploy foi executado.
+
+## Recursos locais de treinos
+
+O roteador lê apps/mobile/lib/programs.json, apps/mobile/lib/moves.json e apps/web/movements/*.mp4 fora da raiz pública. Inclua esses recursos no pacote de homologação. Teste requisições parciais HTTP 206 e reprodução no Safari antes da publicação.
+
+Incluir apps/mobile/lib/captions.js no pacote da web. Antes de publicar, confirmar acesso ao script pelo roteador e validar as 104 animações com profissional habilitado.

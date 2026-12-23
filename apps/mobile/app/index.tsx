@@ -44,12 +44,17 @@ import { c, photos, art, goals, activities } from '../lib/theme'
 import { deliver, remaining, ready, type Entry } from '../lib/queue'
 import { PlanStudio, type Draft } from '../lib/PlanStudio'
 import { Demo, hasDemo } from '../lib/TrainingDemo'
+import { createCaptions } from '../lib/captions'
+const captions = createCaptions()
 import { Coach } from '../lib/Coach'
 type Auth = { access_token: string; refresh_token: string; id: number }
-type Plan = { ID: number; TX_NOME: string; TX_TREINOS: number[][]; NR_PROXIMO: number }
+import { fallback, weekdays, nextPending } from '../lib/guided'
+type Plan = Draft & { ID: number; NR_PROXIMO: number }
 type Exercise = { ID: number; TX_NOME: string; TX_GRUPO: string }
 type SetRow = { uuid: string; exercise: number; kg: number; reps: number }
 type Workout = Entry & {
+  cursor?: number
+  completed?: number[]
   occurredAt?: number
   uuid: string
   plan: number
@@ -79,7 +84,7 @@ export default function Home() {
     [name, N] = useState(''),
     [birth, B] = useState('')
   const [kg, K] = useState('0'),
-    [reps, R] = useState(''),
+    [reps, R] = useState<string>(),
     [rest, D] = useState('60')
   const [post, Tpost] = useState(''),
     [abc, A] = useState(''),
@@ -141,6 +146,11 @@ export default function Home() {
         if (e instanceof Error && e.message === 'Sessão expirada.') {
           await Secure.deleteItemAsync(storage)
           setAuth(undefined)
+          setCaption('')
+          remember('')
+          setTone(0)
+          publicPhoto('')
+          Tpost('')
           setScreen('login')
           token.current = undefined
           update(blank())
@@ -247,14 +257,21 @@ export default function Home() {
     [weekly, W] = useState('4'),
     [period, Z] = useState(1)
   const [section, S] = useState(0),
-    [selected, X] = useState(0),
-    [idx, index] = useState(0)
+    [selected, X] = useState(0)
   const [sheet, modal] = useState(false),
     [wait, loading] = useState(false)
   const [weight, F] = useState(''),
     [waist, J] = useState(''),
     [mins, V] = useState(''),
     [activity, Ath] = useState(0)
+  const [caption, setCaption] = useState(''),
+    [tone, setTone] = useState(0),
+    [undo, remember] = useState('')
+  function suggest(i: number) {
+    remember(caption)
+    setTone(i)
+    setCaption(captions.next(captions.styles[i]))
+  }
   const [publicImage, publicPhoto] = useState('')
   const [image, photo] = useState(''),
     [checkId, check] = useState<number>(),
@@ -274,7 +291,22 @@ export default function Home() {
   const plan = cache.plans.find((p) => p.ID === w?.plan) ?? cache.plans[0]
   const ids = plan?.TX_TREINOS[w?.day ?? plan.NR_PROXIMO] ?? []
   const exercise = (id: number) => cache.exercises.find((e) => e.ID === id)
+  const idx = w?.cursor ?? 0
   const ex = exercise(ids[idx])
+  const dayGoal = plan?.TX_METAS?.[w?.day ?? plan.NR_PROXIMO]
+  const target = dayGoal?.targets[idx] ?? fallback
+  const completed = w?.completed ?? []
+  const remainingIndex = nextPending(ids, [...completed, ids[idx]], idx)
+  const currentCount = w?.sets.filter((v) => v.exercise === ids[idx]).length ?? 0
+  const lastSeries = currentCount + 1 >= target.sets
+  const progress = ids.length
+    ? (completed.length + Math.min(currentCount / target.sets, 0.99)) / ids.length
+    : 0
+  function resetEntry() {
+    R(undefined)
+    K('0')
+    scroll.current?.scrollTo({ y: 0, animated: false })
+  }
   const nameOf = (n: number) => exercise(n)?.TX_NOME ?? 'Exercício'
   const imageOf = (n: number) => art(exercise(n)?.TX_NOME)
   const clock = w?.paused ?? remaining(w?.until ?? 0, now)
@@ -366,7 +398,7 @@ export default function Home() {
           ...cache,
           active: { uuid: randomUUID(), plan: p.ID, day: p.NR_PROXIMO, sets: [], until: 0 },
         })
-      index(0)
+      resetEntry()
       navigate('work')
     })
   }
@@ -399,10 +431,10 @@ export default function Home() {
       await refresh(local)
     })
   }
-  async function addSet() {
+  async function addSet(stay = false) {
     if (!w || !ex) return
     const weight = Number(kg.replace(',', '.')),
-      n = Number(reps),
+      n = Number(reps ?? target.reps),
       seconds = Number(rest)
     if (
       !Number.isInteger(n) ||
@@ -415,28 +447,37 @@ export default function Home() {
       w.sets.length >= 200
     )
       throw Error('Confira os valores e o limite de 200 séries.')
-    await save({
-      ...cache,
-      active: {
-        ...w,
-        paused: undefined,
-        until: Date.now() + seconds * 1000,
-        sets: [...w.sets, { exercise: ex.ID, uuid: randomUUID(), kg: weight, reps: n }],
-      },
-    })
+    const updated = {
+      ...w,
+      paused: undefined,
+      until: Date.now() + seconds * 1000,
+      sets: [...w.sets, { exercise: ex.ID, uuid: randomUUID(), kg: weight, reps: n }],
+    }
+    if (lastSeries && !stay) return advance(updated)
+    await save({ ...cache, active: updated })
+    R(undefined)
+    scroll.current?.scrollTo({ y: 0, animated: false })
   }
-  async function end() {
-    if (!w || !ids.length || !ids.every((id) => w.sets.some((v) => v.exercise === id)))
+  async function advance(record: Workout) {
+    if (!ex || !record.sets.some((v) => v.exercise === ex.ID))
+      throw Error('Registre uma série antes de concluir.')
+    const updated = { ...record, completed: [...completed, ex.ID] }
+    if (remainingIndex >= 0) {
+      await save({ ...cache, active: { ...updated, cursor: remainingIndex } })
+      resetEntry()
+      return
+    }
+    if (!ids.length || !ids.every((id) => updated.sets.some((v) => v.exercise === id)))
       throw Error('Registre uma série de cada exercício.')
     await save({
       ...cache,
       active: undefined,
-      queue: [...cache.queue, { ...w, occurredAt: Date.now() }],
+      queue: [...cache.queue, { ...updated, occurredAt: Date.now() }],
       plans: cache.plans.map((p) =>
-        p === plan ? { ...p, NR_PROXIMO: (w.day + 1) % p.TX_TREINOS.length } : p,
+        p === plan ? { ...p, NR_PROXIMO: (updated.day + 1) % p.TX_TREINOS.length } : p,
       ),
     })
-    finish(w)
+    finish(updated)
     navigate('done')
   }
   async function pickPhoto(camera: boolean, mode = 'check') {
@@ -505,8 +546,11 @@ export default function Home() {
     go(0)
     display([])
     Tpost('')
+    setCaption('')
+    remember('')
+    setTone(0)
     K('0')
-    R('')
+    R(undefined)
     E('')
     N('')
     B('')
@@ -1068,8 +1112,16 @@ export default function Home() {
                       <View style={{ flex: 1, gap: 4 }}>
                         <T b size={22}>
                           {label(i)}
+                          {p.TX_METAS?.[i]?.weekday ? ' • ' + weekdays[p.TX_METAS[i].weekday] : ''}
                         </T>
-                        <T>{d.map(nameOf).join(' · ')}</T>
+                        <T>
+                          {d
+                            .map((id, j) => {
+                              const t = p.TX_METAS?.[i]?.targets[j]
+                              return nameOf(id) + (t ? ' • ' + t.sets + ' × ' + t.reps : '')
+                            })
+                            .join('\n')}
+                        </T>
                         <Small>{i === p.NR_PROXIMO ? 'Iniciar treino' : 'Ver primeiro exercício'}</Small>
                       </View>
                       <Icon name={i === p.NR_PROXIMO ? 'play-circle' : 'chevron-forward'} size={32} />
@@ -1117,10 +1169,10 @@ export default function Home() {
             navigate('main')
           }}
           top={() => scroll.current?.scrollTo({ y: 0, animated: false })}
-          save={(name, days) =>
+          save={(name, days, goals) =>
             run(async () => {
               if (w) throw Error('Finalize o treino atual antes de criar outra ficha.')
-              const created: Plan = await api('workout-plans', { name, days })
+              const created: Plan = await api('workout-plans', { name, days, goals })
               await save({ ...cache, plans: [created, ...cache.plans] })
               setDraft(undefined)
               go(1)
@@ -1132,7 +1184,8 @@ export default function Home() {
     if (screen === 'library')
       return (
         <>
-          {heading('Biblioteca')} {basicField('Buscar exercício', search, Q)}
+          {heading('Biblioteca')}
+          {basicField('Buscar exercício', search, Q)}
           <Seg labels={['Todos', 'Favoritos']} value={section} on={S} />
           <Small>Catálogo pessoal em revisão profissional.</Small>
           {cache.exercises
@@ -1159,7 +1212,16 @@ export default function Home() {
                     <T b>{e.TX_NOME}</T>
                     <Small>{e.TX_GRUPO}</Small>
                   </View>
-                  <Icon name="chevron-forward" />
+                  {hasDemo(e.TX_NOME) ? (
+                    <Row>
+                      <Icon name="play-circle" color={c.orange} />
+                      <T color={c.orange} size={13} b>
+                        3D
+                      </T>
+                    </Row>
+                  ) : (
+                    <Icon name="chevron-forward" />
+                  )}
                 </Card>
               </Tap>
             ))}
@@ -1184,7 +1246,11 @@ export default function Home() {
               }
             />,
           )}
-          {hasDemo(detail.TX_NOME) ? <Demo key={selected} name={detail.TX_NOME} /> : cover(selected)}
+          {hasDemo(detail.TX_NOME) ? (
+            <Demo key={'demo-' + selected} name={detail.TX_NOME} />
+          ) : (
+            cover(selected)
+          )}
           <T b size={28}>
             {detail.TX_NOME}
           </T>
@@ -1206,7 +1272,7 @@ export default function Home() {
           )}
           {section === 1 && (
             <Coach
-              key={selected}
+              key={'coach-' + selected}
               initial={selected}
               catalog={cache.exercises}
               api={api}
@@ -1237,7 +1303,7 @@ export default function Home() {
       return (
         <>
           {heading(
-            label(w.day),
+            label(w.day) + (dayGoal?.weekday ? ' • ' + weekdays[dayGoal.weekday] : ''),
             <Round icon="list" label="Exercícios do treino" on={() => navigate('moves')} />,
             () => open(0),
           )}
@@ -1245,14 +1311,16 @@ export default function Home() {
             <T>
               Exercício {idx + 1} de {ids.length}
             </T>
-            <T b>{Math.round((100 * (idx + 1)) / ids.length)}%</T>
+            <T b>{Math.round(100 * progress)}%</T>
           </View>
-          <Bar value={(idx + 1) / ids.length} />
+          <Bar value={progress} />
           <Tap on={() => details(ex.ID)}>
             <T b size={23}>
               {ex.TX_NOME}
             </T>
-            <Small>{ex.TX_GRUPO}</Small>
+            <Small>
+              {ex.TX_GRUPO} • {completed.length} de {ids.length} concluídos
+            </Small>
           </Tap>
           <View>
             {hasDemo(ex.TX_NOME) ? (
@@ -1265,25 +1333,24 @@ export default function Home() {
               </Tap>
             )}
           </View>
-          {sets.map((v, i) => (
-            <Motion key={v.uuid}>
-              <Card
-                style={[
-                  s.between,
-                  { padding: 12 },
-                  i === sets.length - 1 && { backgroundColor: c.tint, borderColor: c.orange },
-                ]}
-              >
-                <Icon name="checkmark-circle" color={c.orange} />
-                <T>Série {i + 1}</T>
-                <T>{v.reps} rep</T>
-                <T b>{v.kg} kg</T>
-              </Card>
-            </Motion>
-          ))}
+          <Card style={{ borderColor: c.orange, backgroundColor: c.tint }}>
+            <View style={s.between}>
+              <T b>
+                Série {currentCount + 1} de {Math.max(currentCount + 1, target.sets)}
+              </T>
+              <T color={c.orange} b>
+                {target.reps} repetições
+              </T>
+            </View>
+            <Small>
+              {remainingIndex < 0
+                ? 'Último exercício do dia'
+                : 'A seguir • ' + nameOf(ids[remainingIndex])}
+            </Small>
+          </Card>
           <Row style={{ gap: 8 }}>
             {[
-              ['Reps', reps, R],
+              ['Reps', reps ?? String(target.reps), R as (s: string) => void],
               ['Carga (kg)', kg, K],
               ['Pausa (s)', rest, D],
             ].map(([k, v, set]) => (
@@ -1297,7 +1364,37 @@ export default function Home() {
               </View>
             ))}
           </Row>
-          <Button title="Concluir série" icon="checkmark-circle-outline" on={() => run(addSet)} />
+          <Button
+            title={
+              lastSeries
+                ? remainingIndex < 0
+                  ? 'Concluir treino'
+                  : 'Concluir exercício'
+                : 'Concluir série'
+            }
+            icon="checkmark-circle-outline"
+            on={() => run(addSet)}
+          />
+          {lastSeries && (
+            <Small>
+              Este toque registra a série acima e{' '}
+              {remainingIndex < 0 ? 'finaliza o treino.' : 'abre o próximo exercício.'}
+            </Small>
+          )}
+          {lastSeries && (
+            <Button sub title="Registrar série e continuar aqui" on={() => run(() => addSet(true))} />
+          )}
+          {!!sets.length && (
+            <Button
+              sub
+              title={
+                'Encerrar com ' +
+                sets.length +
+                (sets.length === 1 ? ' série registrada' : ' séries registradas')
+              }
+              on={() => run(() => advance(w))}
+            />
+          )}
           <Card style={[s.between, { padding: 12 }]}>
             <Tap label="Descanso" on={() => navigate('rest')}>
               <Small>Descanso</Small>
@@ -1321,13 +1418,24 @@ export default function Home() {
                 )
               }
             />
-            <Round
-              active
-              icon={idx + 1 < ids.length ? 'play-forward' : 'checkmark'}
-              label={idx + 1 < ids.length ? 'Próximo exercício' : 'Finalizar treino'}
-              on={() => (idx + 1 < ids.length ? index(idx + 1) : run(end))}
-            />
+            <Round icon="list" label="Ver sequência" on={() => navigate('moves')} />
           </Card>
+          {sets.map((v, i) => (
+            <Motion key={v.uuid}>
+              <Card
+                style={[
+                  s.between,
+                  { padding: 12 },
+                  i === sets.length - 1 && { backgroundColor: c.tint, borderColor: c.orange },
+                ]}
+              >
+                <Icon name="checkmark-circle" color={c.orange} />
+                <T>Série {i + 1}</T>
+                <T>{v.reps} rep</T>
+                <T b>{v.kg} kg</T>
+              </Card>
+            </Motion>
+          ))}
         </>
       )
     }
@@ -1338,12 +1446,28 @@ export default function Home() {
           {ids.map((id, i) => (
             <Item
               key={i}
-              icon="barbell"
+              icon={completed.includes(id) ? 'checkmark-circle' : 'barbell'}
               title={nameOf(id)}
-              on={() => {
-                index(i)
-                navigate('work')
-              }}
+              detail={
+                completed.includes(id)
+                  ? 'Concluído'
+                  : (dayGoal?.targets[i] ?? fallback).sets +
+                    ' × ' +
+                    (dayGoal?.targets[i] ?? fallback).reps +
+                    (i === idx ? ' • atual' : '')
+              }
+              on={() =>
+                run(async () => {
+                  if (!w) return
+                  if (completed.includes(id)) {
+                    details(id)
+                    return
+                  }
+                  await save({ ...cache, active: { ...w, cursor: i } })
+                  resetEntry()
+                  navigate('work')
+                })
+              }
             />
           ))}
         </>
@@ -1399,7 +1523,9 @@ export default function Home() {
           <Button
             title="Compartilhar no feed"
             on={() => {
-              Tpost(label(summary.day) + ' concluído!')
+              publicPhoto('')
+              setCaption(captions.next(captions.styles[tone]))
+              remember('')
               go(2)
               navigate('compose')
             }}
@@ -1487,7 +1613,27 @@ export default function Home() {
       return (
         <>
           {heading('Publicação')}
-          {basicField('Mensagem pública', post, Tpost)}
+          <Card>
+            <Small>Escolha o tom da sua legenda</Small>
+            <Seg labels={captions.styles} value={tone} on={suggest} />
+            <Field label="Mensagem pública" multiline value={caption} set={setCaption} />
+            <Button
+              title={caption ? 'Outra frase' : 'Sugerir frase'}
+              on={() => suggest(tone)}
+              sub
+              icon="shuffle"
+            />
+            {!!undo && (
+              <Item
+                title="Restaurar texto anterior"
+                icon="arrow-undo-outline"
+                on={() => {
+                  setCaption(undo)
+                  remember('')
+                }}
+              />
+            )}
+          </Card>
           {publicImage ? (
             <>
               <Image source={{ uri: publicImage }} style={{ height: 188, borderRadius: 16 }} />
@@ -1503,15 +1649,17 @@ export default function Home() {
           )}
           <Button
             title="Publicar para todos"
+            disabled={!caption.trim()}
             on={() =>
               run(async () => {
                 if (publicImage) {
                   const form = await attachment(publicImage)
-                  form.append('text', post)
+                  form.append('text', caption.trim())
                   await api('posts/photo', form)
                   publicPhoto('')
-                } else await api('posts', { text: post, visibility: 'public' })
-                Tpost('')
+                } else await api('posts', { text: caption.trim(), visibility: 'public' })
+                setCaption('')
+                remember('')
                 await feed()
                 go(2)
                 navigate('main')

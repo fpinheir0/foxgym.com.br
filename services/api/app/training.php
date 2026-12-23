@@ -11,6 +11,7 @@ function plan($id,$plan){
     $p=row('SELECT * FROM FICHA_TREINO WHERE ID_USUARIO=? AND ID=?',$id,$plan);
     if(!$p) fail(404);
     $p['TX_TREINOS']=json_decode($p['TX_TREINOS'],true);
+    $p['TX_METAS']=json_decode($p['TX_METAS']??'null',true);
     return $p;
 }
 function addSet($s,$list,$set){
@@ -74,7 +75,26 @@ function training($route,$id){
             if(!is_array($day)||!array_is_list($day)||!count($day)||count($day)>30) fail(422);
             foreach($day as $e) if(!in_array($e,$valid,true)) fail(422);
         }
-        return plan($id,insert('INSERT INTO FICHA_TREINO(ID_USUARIO,TX_NOME,TX_TREINOS) VALUES(?,?,?)',$id,field('name',80),json_encode($days)));
+        $goals=$b['goals']??null;
+        if($goals!==null){
+            if(!is_array($goals)||!array_is_list($goals)||count($goals)!==count($days))fail(422);
+            $normalized=[];
+            foreach($goals as $i=>$goal){
+                $weekday=$goal['weekday']??0;
+                $targets=$goal['targets']??null;
+                if(!is_int($weekday)||$weekday<0||$weekday>7||!is_array($targets)||!array_is_list($targets)||count($targets)!==count($days[$i])||count(array_unique($days[$i]))!==count($days[$i]))fail(422);
+                $items=[];$total=0;
+                foreach($targets as $target){
+                    $sets=integer($target['sets']??null,200);
+                    $total+=$sets;
+                    if($total>200)fail(422);
+                    $items[]=['sets'=>$sets,'reps'=>integer($target['reps']??null,500)];
+                }
+                $normalized[]=['weekday'=>$weekday,'targets'=>$items];
+            }
+            $goals=json_encode($normalized);
+        }
+        return plan($id,insert('INSERT INTO FICHA_TREINO(ID_USUARIO,TX_NOME,TX_TREINOS,TX_METAS) VALUES(?,?,?,?)',$id,field('name',80),json_encode($days),$goals));
     }
     if($route==='GET /workout-plans') return query('SELECT ID,TX_NOME,NR_PROXIMO FROM FICHA_TREINO WHERE ID_USUARIO=? ORDER BY ID DESC LIMIT 50',$id)->fetchAll();
     if(preg_match('~^GET /workout-plans/(\d+)$~',$route,$m)) return plan($id,$m[1]);

@@ -10,3 +10,5 @@ O lançamento exige todos os critérios de aceite, revisão de privacidade e hom
 ## Próximas entregas de TreinoLiga
 
 Validar atualização de instalações em Android e iOS, convites por QR e links, notificações persistentes, paginação de ligas, testes de carga e acessibilidade. Evoluir relatórios, isolamento de organizações, permissões comerciais, antifraude e integração de armazenamento antes de homologar o lançamento.
+
+[Proposta B2B e critérios de isolamento](BUSINESS.md) • validar o piloto com master, administrador da unidade, coach e aluno antes de ativar a gestão empresarial.

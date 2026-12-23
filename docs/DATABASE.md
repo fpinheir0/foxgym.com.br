@@ -46,3 +46,5 @@ erDiagram
  LIGA_TEMPORADA ||--o{ LIGA_RESULTADO : classifica
  LIGA_TEMPORADA ||--o{ LIGA_RESULTADO_EQUIPE : consolida
 ```
+
+A migração 010 adiciona FICHA_TREINO.TX_METAS JSON opcional. Fichas existentes mantêm seus dados sem conversão.

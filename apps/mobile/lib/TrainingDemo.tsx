@@ -7,8 +7,8 @@ import { Round, T, Small, s, Seg } from './ui'
 import { c } from './theme'
 
 import moveList from './moves.json'
-import { pose } from './pose'
-const {PI}=Math
+import { pose, preferredAngle } from './pose'
+const { PI } = Math
 const moves: Record<string, string> = moveList
 export const hasDemo = (name: string) => Object.prototype.hasOwnProperty.call(moves, name)
 function Frame({ move, phase, angle }: { move: string; phase: number; angle: number }) {
@@ -56,6 +56,16 @@ function Frame({ move, phase, angle }: { move: string; phase: number; angle: num
               ')'
             }
           >
+            {r < 4.6 && (
+              <Line
+                x1={-Math.hypot(dx, dy) / 2}
+                x2={Math.hypot(dx, dy) / 2}
+                y1={0}
+                y2={0}
+                stroke={['#979da6', c.orange, '#323947', '#969ca7'][tone]}
+                strokeWidth={2 * r}
+              />
+            )}
             <Ellipse rx={Math.hypot(dx, dy) / 2 + r} ry={r} fill={'url(#' + key + 'g' + tone + ')'} />
           </G>
         )
@@ -69,7 +79,7 @@ export function Demo({ name }: { name: string }) {
   const [playing, play] = useState(!reduced),
     [phase, tick] = useState(0),
     [speed, rate] = useState(1),
-    [angle, turn] = useState(move === 'squat' ? 2 : 1),
+    [angle, turn] = useState(preferredAngle(move)),
     [full, expand] = useState(false)
   useEffect(() => {
     if (!playing || !move) return
