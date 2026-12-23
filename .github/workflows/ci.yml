@@ -1,0 +1,53 @@
+name: Validação
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  api:
+    runs-on: ubuntu-latest
+    services:
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_DATABASE: test
+          MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: "1"
+        ports: ["127.0.0.1:3306:3306"]
+        options: --health-cmd="healthcheck.sh --connect --innodb_initialized" --health-interval=5s --health-retries=12
+    env:
+      APP_ENV: development
+      DB_USER: root
+      DB_DSN: mysql:host=127.0.0.1;dbname=test;charset=utf8mb4
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 24}
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_mysql, mbstring, gd
+      - run: |
+          find services scripts -name '*.php' -print0 | xargs -0 -n1 php -l
+          composer validate --working-dir=services/api
+          node --check apps/web/app.js
+          node --check apps/admin/panel.js
+          export DATA_KEY=$(openssl rand -hex 32) MAIL_TEST_DIR=$(mktemp -d) PHP_CLI=$(which php)
+          php scripts/migrate.php
+          php scripts/migrate.php
+          php -S 127.0.0.1:18761 -t services/api/public services/api/public/router.php &
+          php -S 127.0.0.1:18762 -t services/api/public services/api/public/router.php &
+          sleep 2
+          node services/api/tests/http.mjs
+  mobile:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 24}
+      - uses: pnpm/action-setup@v4
+        with: {version: 11}
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm typecheck
+      - run: node --test tests/queue.mjs

@@ -1,0 +1,6 @@
+.env
+.local/
+vendor/
+node_modules/
+.expo/
+*.log

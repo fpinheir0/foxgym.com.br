@@ -1,0 +1,14 @@
+{
+  "name": "startfox/treinoliga",
+  "description": "TreinoLiga API",
+  "license": "proprietary",
+  "require": {
+    "php": ">=8.2",
+    "ext-pdo_mysql": "*",
+    "ext-mbstring": "*",
+    "ext-openssl": "*"
+  },
+  "require-dev": {
+    "phpunit/phpunit": "^11.5"
+  }
+}

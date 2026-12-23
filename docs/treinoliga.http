@@ -1,0 +1,23 @@
+@api = http://127.0.0.1:8080/api/v1
+GET {{api}}/health
+
+###
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{"email":"{{$dotenv TEST_EMAIL}}","password":"{{$dotenv TEST_PASSWORD}}"}
+
+###
+GET {{api}}/exercises
+Authorization: Bearer {{$dotenv TEST_ACCESS}}
+
+###
+POST {{api}}/workout-plans
+Authorization: Bearer {{$dotenv TEST_ACCESS}}
+Content-Type: application/json
+
+{"name":"ABC","days":[[1],[2],[3]]}
+
+###
+GET {{api}}/rankings?period=week
+Authorization: Bearer {{$dotenv TEST_ACCESS}}

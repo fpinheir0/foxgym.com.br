@@ -1,0 +1,35 @@
+{
+  "expo": {
+    "name": "TreinoLiga",
+    "slug": "treinoliga",
+    "scheme": "treinoliga",
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-sqlite",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/icon.png",
+          "imageWidth": 184,
+          "backgroundColor": "#0A0A0A"
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Selecione uma foto para seu perfil, publicação ou check-in.",
+          "cameraPermission": "Fotografe o seu check-in.",
+          "microphonePermission": false
+        }
+      ]
+    ],
+    "ios": {
+      "bundleIdentifier": "br.com.startfox.treinoliga"
+    },
+    "android": {
+      "package": "br.com.startfox.treinoliga"
+    },
+    "icon": "./assets/icon.png"
+  }
+}

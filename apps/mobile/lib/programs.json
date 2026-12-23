@@ -1,0 +1,197 @@
+[
+  {
+    "title": "Primeiros passos",
+    "gear": "Academia",
+    "focus": "Adaptação",
+    "level": "Iniciante",
+    "days": [
+      [
+        "Agachamento livre",
+        "Elevação lateral",
+        "Rosca martelo",
+        "Panturrilha em pé"
+      ],
+      [
+        "Leg press",
+        "Remada baixa",
+        "Elevação frontal",
+        "Abdominal curto"
+      ],
+      [
+        "Cadeira flexora",
+        "Peck deck",
+        "Puxada frontal",
+        "Panturrilha em pé"
+      ]
+    ]
+  },
+  {
+    "title": "Corpo inteiro",
+    "gear": "Academia",
+    "focus": "Força",
+    "level": "Iniciante",
+    "days": [
+      [
+        "Leg press",
+        "Supino reto",
+        "Remada baixa",
+        "Cadeira flexora",
+        "Panturrilha em pé"
+      ],
+      [
+        "Agachamento livre",
+        "Puxada frontal",
+        "Elevação lateral",
+        "Rosca martelo",
+        "Abdominal curto"
+      ]
+    ]
+  },
+  {
+    "title": "Em casa",
+    "gear": "Sem aparelhos",
+    "focus": "Adaptação",
+    "level": "Iniciante",
+    "days": [
+      [
+        "Agachamento livre",
+        "Flexão de braços",
+        "Panturrilha em pé",
+        "Dead bug"
+      ],
+      [
+        "Elevação pélvica",
+        "Abdominal curto",
+        "Bird dog",
+        "Agachamento livre"
+      ]
+    ]
+  },
+  {
+    "title": "Circuito livre",
+    "gear": "Sem aparelhos",
+    "focus": "Condicionamento",
+    "level": "Intermediário",
+    "days": [
+      [
+        "Agachamento livre",
+        "Flexão de braços",
+        "Abdominal bicicleta",
+        "Panturrilha em pé"
+      ],
+      [
+        "Avanço",
+        "Bird dog",
+        "Abdominal curto",
+        "Elevação pélvica"
+      ],
+      [
+        "Passada lateral",
+        "Flexão de braços",
+        "Dead bug",
+        "Panturrilha em pé"
+      ]
+    ]
+  },
+  {
+    "title": "Só halteres",
+    "gear": "Halteres",
+    "focus": "Força",
+    "level": "Iniciante",
+    "days": [
+      [
+        "Agachamento goblet",
+        "Elevação lateral",
+        "Rosca martelo",
+        "Panturrilha em pé"
+      ],
+      [
+        "Remada unilateral",
+        "Elevação frontal",
+        "Rosca alternada",
+        "Agachamento livre"
+      ]
+    ]
+  },
+  {
+    "title": "Hipertrofia ABC",
+    "gear": "Academia",
+    "focus": "Força",
+    "level": "Intermediário",
+    "days": [
+      [
+        "Supino reto",
+        "Supino inclinado",
+        "Elevação lateral",
+        "Tríceps corda"
+      ],
+      [
+        "Puxada frontal",
+        "Remada baixa",
+        "Rosca direta",
+        "Rosca martelo"
+      ],
+      [
+        "Leg press",
+        "Cadeira extensora",
+        "Cadeira flexora",
+        "Panturrilha em pé"
+      ]
+    ]
+  },
+  {
+    "title": "Superiores e inferiores",
+    "gear": "Academia",
+    "focus": "Força",
+    "level": "Intermediário",
+    "days": [
+      [
+        "Supino reto",
+        "Remada baixa",
+        "Elevação lateral",
+        "Tríceps corda"
+      ],
+      [
+        "Agachamento livre",
+        "Cadeira extensora",
+        "Cadeira flexora",
+        "Panturrilha em pé"
+      ],
+      [
+        "Puxada frontal",
+        "Peck deck",
+        "Rosca martelo",
+        "Elevação frontal"
+      ],
+      [
+        "Leg press",
+        "Elevação pélvica",
+        "Cadeira flexora",
+        "Panturrilha sentado"
+      ]
+    ]
+  },
+  {
+    "title": "Academia em movimento",
+    "gear": "Academia",
+    "focus": "Condicionamento",
+    "level": "Iniciante",
+    "days": [
+      [
+        "Leg press",
+        "Remada baixa",
+        "Abdominal curto"
+      ],
+      [
+        "Cadeira flexora",
+        "Elevação lateral",
+        "Panturrilha em pé"
+      ],
+      [
+        "Agachamento livre",
+        "Peck deck",
+        "Dead bug"
+      ]
+    ]
+  }
+]
